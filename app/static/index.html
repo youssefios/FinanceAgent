@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Saftainability Finance Agent</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a2028;
+    --panel-2: #232b35;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --accent: #2ea043;
+    --accent-2: #3fb950;
+    --border: #30363d;
+    --tool: #8957e5;
+    --error: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header .badge {
+    background: var(--accent);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 8px;
+  }
+  header .demo { background: #d29922; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 49px); }
+  aside {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  aside h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; letter-spacing: 0.5px; }
+  .kpi {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .kpi .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  .kpi .value.positive { color: var(--accent-2); }
+  .kpi .value.negative { color: var(--error); }
+  .bank-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .bank-row:last-child { border-bottom: none; }
+  .bank-row .name { color: var(--muted); }
+  main { display: flex; flex-direction: column; overflow: hidden; }
+  #messages { flex: 1; overflow-y: auto; padding: 20px; }
+  .msg { margin-bottom: 20px; max-width: 760px; }
+  .msg .role {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .msg.user .role { color: var(--accent-2); }
+  .msg.assistant .role { color: #58a6ff; }
+  .msg .content { white-space: pre-wrap; }
+  .msg .content p { margin: 0 0 8px; }
+  .tool {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin: 8px 0;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+  }
+  .tool .head { color: var(--tool); font-weight: 600; }
+  .tool .body { color: var(--muted); margin-top: 4px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow: auto; }
+  .error {
+    background: #3d1c1c;
+    color: var(--error);
+    padding: 8px 12px;
+    border-radius: 6px;
+    margin: 8px 0;
+  }
+  form {
+    display: flex;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  textarea {
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font: inherit;
+    resize: none;
+    height: 42px;
+    max-height: 160px;
+  }
+  button {
+    background: var(--accent);
+    border: none;
+    color: white;
+    padding: 0 20px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { background: var(--muted); cursor: not-allowed; }
+  button:hover:not(:disabled) { background: var(--accent-2); }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 12px; background: var(--panel); }
+  .chip {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--fg); border-color: var(--accent); }
+  .empty { color: var(--muted); text-align: center; margin-top: 80px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="header-title">Finance Agent</h1>
+  <div>
+    <span id="demo-badge" class="badge demo" style="display:none">DEMO DATA</span>
+  </div>
+</header>
+<div class="layout">
+  <aside id="sidebar">
+    <h2>Overview</h2>
+    <div class="kpi">
+      <div class="label">Cash on hand</div>
+      <div class="value" id="cash-on-hand">—</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Net income (6 mo)</div>
+      <div class="value" id="net-income">—</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Bank accounts</div>
+      <div id="bank-accounts"></div>
+    </div>
+    <h2>Top expenses (6 mo)</h2>
+    <div id="top-expenses"></div>
+  </aside>
+  <main>
+    <div id="messages">
+      <div class="empty">Ask about transactions, P&amp;L, cash flow, or forecasts.</div>
+    </div>
+    <div class="suggestions">
+      <span class="chip">What's our P&amp;L for the last 30 days?</span>
+      <span class="chip">Categorize uncategorized transactions this month</span>
+      <span class="chip">Forecast cash for the next 3 months</span>
+      <span class="chip">Any anomalies in spending lately?</span>
+    </div>
+    <form id="chat-form">
+      <textarea id="input" placeholder="Ask a question… (shift+enter for newline)" autofocus></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </main>
+</div>
+<script>
+const messages = document.getElementById("messages");
+const form = document.getElementById("chat-form");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const history = [];
+
+function fmtUSD(n) {
+  if (n == null || isNaN(n)) return "—";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
+async function loadDashboard() {
+  try {
+    const r = await fetch("/api/dashboard");
+    const d = await r.json();
+    document.getElementById("header-title").textContent = `${d.company} Finance Agent`;
+    if (d.demo_mode) document.getElementById("demo-badge").style.display = "inline-block";
+    document.getElementById("cash-on-hand").textContent = fmtUSD(d.cash_on_hand);
+    const net = d.pnl.net_income;
+    const netEl = document.getElementById("net-income");
+    netEl.textContent = fmtUSD(net);
+    netEl.classList.add(net >= 0 ? "positive" : "negative");
+    const banksEl = document.getElementById("bank-accounts");
+    banksEl.innerHTML = d.bank_accounts.map(a =>
+      `<div class="bank-row"><span class="name">${a.name}</span><span>${fmtUSD(a.balance)}</span></div>`
+    ).join("");
+    const exp = Object.entries(d.pnl.expense_by_category || {}).sort((a,b) => b[1]-a[1]).slice(0, 6);
+    document.getElementById("top-expenses").innerHTML = exp.map(([k, v]) =>
+      `<div class="bank-row"><span class="name">${k}</span><span>${fmtUSD(v)}</span></div>`
+    ).join("");
+  } catch (e) {
+    console.error(e);
+  }
+}
+loadDashboard();
+
+document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+  input.value = c.textContent;
+  input.focus();
+}));
+
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+function addMessage(role, content = "") {
+  if (messages.querySelector(".empty")) messages.innerHTML = "";
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.innerHTML = `<div class="role">${role}</div><div class="content"></div>`;
+  el.querySelector(".content").textContent = content;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+  return el;
+}
+
+function addTool(name, input) {
+  const el = document.createElement("div");
+  el.className = "tool";
+  el.innerHTML = `<div class="head">→ ${name}</div><div class="body"></div>`;
+  el.querySelector(".body").textContent = JSON.stringify(input, null, 2);
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function addError(msg) {
+  const el = document.createElement("div");
+  el.className = "error";
+  el.textContent = msg;
+  messages.appendChild(el);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  sendBtn.disabled = true;
+
+  addMessage("user", text);
+  const asst = addMessage("assistant");
+  const asstContent = asst.querySelector(".content");
+  let asstText = "";
+
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "text") {
+          asstText += ev.delta;
+          asstContent.textContent = asstText;
+        } else if (ev.type === "tool_use") {
+          addTool(ev.name, ev.input);
+        } else if (ev.type === "tool_result") {
+          // swallow — keeps the UI clean; surface only on error
+        } else if (ev.type === "error") {
+          addError(ev.message);
+        }
+        messages.scrollTop = messages.scrollHeight;
+      }
+    }
+    history.push({ role: "user", content: text });
+    history.push({ role: "assistant", content: asstText });
+    loadDashboard();
+  } catch (err) {
+    addError(String(err));
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+});
+</script>
+</body>
+</html>
